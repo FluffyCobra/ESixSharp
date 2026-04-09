@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ESixSharp.Application/ESixSharp.Application.csproj" />
+    <Project Path="src/ESixSharp.Domain/ESixSharp.Domain.csproj" />
+    <Project Path="src/ESixSharp.Infrastructure/ESixSharp.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ESixSharp.Application.Tests/ESixSharp.Application.Tests.csproj" />
+    <Project Path="tests/ESixSharp.Domain.Tests/ESixSharp.Domain.Tests.csproj" />
+    <Project Path="tests/ESixSharp.Infrastructure.Tests/ESixSharp.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>
