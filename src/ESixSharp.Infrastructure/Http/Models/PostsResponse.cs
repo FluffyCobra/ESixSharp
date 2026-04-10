@@ -19,6 +19,15 @@ public class PostDto
     [JsonPropertyName("updated_at")]
     public DateTime UpdatedAt { get; set; }
 
+    [JsonPropertyName("preview")]
+    public PostImageDto Preview { get; set; } = new();
+
+    [JsonPropertyName("sample")]
+    public PostImageDto Sample { get; set; } = new();
+
+    [JsonPropertyName("file")]
+    public PostImageDto File { get; set; } = new();
+
     [JsonPropertyName("tags")]
     public PostTagsDto Tags { get; set; } = new();
 
@@ -33,6 +42,12 @@ public class PostDto
 
     [JsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
+}
+
+public class PostImageDto
+{
+    [JsonPropertyName("url")]
+    public string? Url { get; set; }
 }
 
 public class PostTagsDto
