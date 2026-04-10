@@ -28,15 +28,12 @@ public class E621HttpClient
         _httpClient.BaseAddress = new Uri(_options.BaseUrl);
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(_options.UserAgent);
 
-        if (!string.IsNullOrEmpty(_options.Username) && !string.IsNullOrEmpty(_options.ApiKey))
-        {
-            var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_options.Username}:{_options.ApiKey}"));
-            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
-        }
+        ConfigureAuthHeader();
     }
 
     public async Task<PostsResponse> GetPostsAsync(string tags, int limit, int page, CancellationToken cancellationToken)
     {
+        EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
         var url = $"/posts.json?tags={Uri.EscapeDataString(tags)}&limit={limit}&page={page}";
         var response = await _httpClient.GetAsync(url, cancellationToken);
@@ -47,6 +44,7 @@ public class E621HttpClient
 
     public async Task<PostsResponse> GetPopularPostsAsync(DateOnly? date, string scale, CancellationToken cancellationToken)
     {
+        EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
         var url = "/popular.json?";
         if (date.HasValue)
@@ -60,6 +58,7 @@ public class E621HttpClient
 
     public async Task<List<TagDto>> GetTagsAsync(string namePattern, string order, int? category, int limit, int page, CancellationToken cancellationToken)
     {
+        EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
         var url = $"/tags.json?search[name_matches]={Uri.EscapeDataString(namePattern)}&search[order]={Uri.EscapeDataString(order)}&limit={limit}&page={page}";
         if (category.HasValue)
@@ -68,5 +67,28 @@ public class E621HttpClient
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<TagDto>>(JsonOptions, cancellationToken)
             ?? [];
+    }
+
+    private void ConfigureAuthHeader()
+    {
+        if (HasAuthentication())
+        {
+            var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_options.Username}:{_options.ApiKey}"));
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+        }
+    }
+
+    private void EnsureAuthenticated()
+    {
+        if (HasAuthentication())
+            return;
+
+        throw new InvalidOperationException(
+            "E621 authentication is required before making requests. Configure E621:Username and E621:ApiKey via user secrets or environment variables.");
+    }
+
+    private bool HasAuthentication()
+    {
+        return !string.IsNullOrWhiteSpace(_options.Username) && !string.IsNullOrWhiteSpace(_options.ApiKey);
     }
 }
