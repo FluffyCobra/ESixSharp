@@ -12,6 +12,7 @@ internal static class PostMapper
         CreatedAt = dto.CreatedAt,
         UpdatedAt = dto.UpdatedAt,
         ImageUrl = dto.Preview.Url ?? dto.Sample.Url ?? dto.File.Url ?? string.Empty,
+        OriginalImageUrl = dto.File.Url ?? dto.Sample.Url ?? dto.Preview.Url ?? string.Empty,
         Rating = RatingExtensions.FromApiValue(dto.Rating),
         FavCount = dto.FavCount,
         Score = dto.Score.Total,
