@@ -1,4 +1,5 @@
 using ESixSharp.Application.Configuration;
+using ESixSharp.Domain.Enums;
 using ESixSharp.Infrastructure.Http;
 using Microsoft.Extensions.Options;
 
@@ -15,13 +16,19 @@ public class E621HttpClientTests
             {
                 UserAgent = "ESixBot/1.0 (by tester on e621)",
                 Username = string.Empty,
-                ApiKey = string.Empty,
-                BaseUrl = "https://e621.net"
+                ApiKey = string.Empty
             }));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            client.GetPostsAsync("date:2026-04-08", 10, 1, CancellationToken.None));
+            client.GetPostsAsync("date:2026-04-08", 10, 1, ApiSiteVariant.Safe, CancellationToken.None));
 
         Assert.Contains("E621 authentication is required", exception.Message);
+    }
+
+    [Fact]
+    public void ApiSiteBaseUrls_ReturnsOfficialHostForVariant()
+    {
+        Assert.Equal("https://e926.net", ApiSiteBaseUrls.For(ApiSiteVariant.Safe));
+        Assert.Equal("https://e621.net", ApiSiteBaseUrls.For(ApiSiteVariant.UnsafeNsfw));
     }
 }

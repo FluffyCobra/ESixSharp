@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ESixSharp.Application.Configuration;
+using ESixSharp.Domain.Enums;
 using ESixSharp.Infrastructure.Http.Models;
 using Microsoft.Extensions.Options;
 
@@ -25,24 +26,23 @@ public class E621HttpClient
         _options = options.Value;
         _rateLimiter = new RateLimiter(_options.MaxRequestsPerSecond);
 
-        _httpClient.BaseAddress = new Uri(_options.BaseUrl);
         _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(_options.UserAgent);
 
         ConfigureAuthHeader();
     }
 
-    public async Task<PostsResponse> GetPostsAsync(string tags, int limit, int page, CancellationToken cancellationToken)
+    public async Task<PostsResponse> GetPostsAsync(string tags, int limit, int page, ApiSiteVariant apiSiteVariant, CancellationToken cancellationToken)
     {
         EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
-        var url = $"/posts.json?tags={Uri.EscapeDataString(tags)}&limit={limit}&page={page}";
+        var url = BuildUrl(apiSiteVariant, $"/posts.json?tags={Uri.EscapeDataString(tags)}&limit={limit}&page={page}");
         var response = await _httpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<PostsResponse>(JsonOptions, cancellationToken)
             ?? new PostsResponse();
     }
 
-    public async Task<PostsResponse> GetPopularPostsAsync(DateOnly? date, string scale, CancellationToken cancellationToken)
+    public async Task<PostsResponse> GetPopularPostsAsync(DateOnly? date, string scale, ApiSiteVariant apiSiteVariant, CancellationToken cancellationToken)
     {
         EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
@@ -50,7 +50,7 @@ public class E621HttpClient
         if (date.HasValue)
             url += $"date={date.Value:yyyy-MM-dd}&";
         url += $"scale={Uri.EscapeDataString(scale)}";
-        var response = await _httpClient.GetAsync(url, cancellationToken);
+        var response = await _httpClient.GetAsync(BuildUrl(apiSiteVariant, url), cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<PostsResponse>(JsonOptions, cancellationToken)
             ?? new PostsResponse();
@@ -90,5 +90,10 @@ public class E621HttpClient
     private bool HasAuthentication()
     {
         return !string.IsNullOrWhiteSpace(_options.Username) && !string.IsNullOrWhiteSpace(_options.ApiKey);
+    }
+
+    private string BuildUrl(ApiSiteVariant apiSiteVariant, string relativePath)
+    {
+        return $"{ApiSiteBaseUrls.For(apiSiteVariant).TrimEnd('/')}{relativePath}";
     }
 }
