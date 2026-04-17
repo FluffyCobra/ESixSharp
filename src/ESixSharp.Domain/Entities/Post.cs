@@ -9,6 +9,8 @@ public class Post
     public DateTime UpdatedAt { get; set; }
     public string ImageUrl { get; set; } = string.Empty;
     public string OriginalImageUrl { get; set; } = string.Empty;
+    public string FileExtension { get; set; } = string.Empty;
+    public MediaKind MediaKind { get; set; }
     public PostTags Tags { get; set; } = new();
     public Rating Rating { get; set; }
     public int FavCount { get; set; }

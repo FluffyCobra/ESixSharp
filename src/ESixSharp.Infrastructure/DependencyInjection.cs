@@ -16,6 +16,7 @@ public static class DependencyInjection
 
         services.AddHttpClient<E621HttpClient>();
         services.AddScoped<IPostSearchService, PostService>();
+        services.AddScoped<IPostDetailsService, PostDetailsService>();
         services.AddScoped<ITagSearchService, TagService>();
         services.AddESixSharpApplication();
 

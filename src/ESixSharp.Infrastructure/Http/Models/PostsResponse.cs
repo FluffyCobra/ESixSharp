@@ -48,6 +48,9 @@ public class PostImageDto
 {
     [JsonPropertyName("url")]
     public string? Url { get; set; }
+
+    [JsonPropertyName("ext")]
+    public string? Ext { get; set; }
 }
 
 public class PostTagsDto

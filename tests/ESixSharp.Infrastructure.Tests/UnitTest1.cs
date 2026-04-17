@@ -119,6 +119,58 @@ public class E621HttpClientTests
         Assert.Contains("fallback", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+        [Fact]
+        public async Task GetCommentsAsync_UsesCommentsEndpointAndParsesPayload()
+        {
+            var handler = new SequenceHttpMessageHandler(_ => CreateCommentsResponse());
+
+            var client = CreateClient(handler);
+
+            var response = await client.GetCommentsAsync(123, 20, ApiSiteVariant.Safe, CancellationToken.None);
+
+            Assert.Single(response);
+            Assert.Equal(17, response[0].Id);
+            Assert.Equal("tester", response[0].CreatorName);
+
+            var requestUri = Assert.Single(handler.RequestUris);
+            Assert.Equal("e926.net", requestUri.Host);
+            Assert.Equal("/comments.json", requestUri.AbsolutePath);
+            var decodedQuery = Uri.UnescapeDataString(requestUri.Query);
+            Assert.Contains("group_by=comment", decodedQuery);
+            Assert.Contains("search[post_id]=123", decodedQuery);
+            Assert.Contains("limit=20", decodedQuery);
+        }
+
+        [Fact]
+        public async Task GetCommentsAsync_SafeVariant_RetriesOriginalEndpointThenFallsBackToE621UsingSamePostId()
+        {
+            var handler = new SequenceHttpMessageHandler(
+                _ => CreateCloudflareChallengeResponse(),
+                _ => CreateCloudflareChallengeResponse(),
+                _ => CreateCloudflareChallengeResponse(),
+                _ => CreateCommentsResponse());
+
+            var client = CreateClient(handler);
+
+            var response = await client.GetCommentsAsync(123, 20, ApiSiteVariant.Safe, CancellationToken.None);
+
+            Assert.Single(response);
+            Assert.Equal(4, handler.RequestUris.Count);
+            Assert.All(handler.RequestUris.Take(3), uri =>
+            {
+                Assert.Equal("e926.net", uri.Host);
+                Assert.Equal("/comments.json", uri.AbsolutePath);
+            });
+
+            var fallbackUri = handler.RequestUris[3];
+            Assert.Equal("e621.net", fallbackUri.Host);
+            Assert.Equal("/comments.json", fallbackUri.AbsolutePath);
+            var decodedQuery = Uri.UnescapeDataString(fallbackUri.Query);
+            Assert.Contains("group_by=comment", decodedQuery);
+            Assert.Contains("search[post_id]=123", decodedQuery);
+            Assert.Contains("limit=20", decodedQuery);
+        }
+
     private static E621HttpClient CreateClient(HttpMessageHandler handler)
     {
         return new E621HttpClient(
@@ -165,6 +217,29 @@ public class E621HttpClientTests
                 """, Encoding.UTF8, "application/json")
         };
     }
+
+        private static HttpResponseMessage CreateCommentsResponse()
+        {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                        Content = new StringContent(
+                                """
+                                [
+                                    {
+                                        "id": 17,
+                                        "post_id": 123,
+                                        "body": "first comment",
+                                        "creator_name": "tester",
+                                        "created_at": "2026-04-16T10:00:00Z",
+                                        "score": 5,
+                                        "is_hidden": false
+                                    }
+                                ]
+                                """,
+                                Encoding.UTF8,
+                                "application/json")
+                };
+        }
 
     private sealed class SequenceHttpMessageHandler(params Func<HttpRequestMessage, HttpResponseMessage>[] responses) : HttpMessageHandler
     {

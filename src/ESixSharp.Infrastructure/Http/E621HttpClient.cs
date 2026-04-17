@@ -80,6 +80,80 @@ public class E621HttpClient
             ?? [];
     }
 
+    public async Task<List<CommentDto>> GetCommentsAsync(int postId, int limit, ApiSiteVariant apiSiteVariant, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+
+        if (apiSiteVariant == ApiSiteVariant.Safe)
+        {
+            var safeUrl = BuildCommentsUrl(ApiSiteVariant.Safe, postId, limit);
+            var fallbackUrl = BuildCommentsUrl(ApiSiteVariant.UnsafeNsfw, postId, limit);
+            return await ExecuteSafeCommentsFallbackAsync(safeUrl, fallbackUrl, cancellationToken);
+        }
+
+        return await SendCommentsRequestAsync(BuildCommentsUrl(apiSiteVariant, postId, limit), cancellationToken);
+    }
+
+    private async Task<List<CommentDto>> ExecuteSafeCommentsFallbackAsync(
+        string originalUrl,
+        string fallbackUrl,
+        CancellationToken cancellationToken)
+    {
+        HttpRequestException? lastPrimaryFailure = null;
+
+        for (var attempt = 1; attempt <= SafePrimaryAttemptCount; attempt++)
+        {
+            try
+            {
+                return await SendCommentsRequestAsync(originalUrl, cancellationToken);
+            }
+            catch (HttpRequestException ex)
+            {
+                lastPrimaryFailure = ex;
+                _logger.LogWarning(
+                    ex,
+                    "SAFE comments attempt {Attempt}/{MaxAttempts} via {SafeHost} failed. Falling back only after the final retry.",
+                    attempt,
+                    SafePrimaryAttemptCount,
+                    ApiSiteBaseUrls.Safe);
+            }
+        }
+
+        _logger.LogWarning(
+            "SAFE comments exhausted {MaxAttempts} attempts via {SafeHost}. Switching to fallback query on {FallbackHost} using the same post id.",
+            SafePrimaryAttemptCount,
+            ApiSiteBaseUrls.Safe,
+            ApiSiteBaseUrls.UnsafeNsfw);
+
+        try
+        {
+            return await SendCommentsRequestAsync(fallbackUrl, cancellationToken);
+        }
+        catch (HttpRequestException fallbackException)
+        {
+            throw CreateSafeFallbackFailureException("comments lookup", lastPrimaryFailure, fallbackException);
+        }
+    }
+
+    private async Task<List<CommentDto>> SendCommentsRequestAsync(string url, CancellationToken cancellationToken)
+    {
+        await _rateLimiter.WaitAsync(cancellationToken);
+
+        using var response = await _httpClient.GetAsync(url, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw await CreateRequestExceptionAsync(response, cancellationToken);
+        }
+
+        return await response.Content.ReadFromJsonAsync<List<CommentDto>>(JsonOptions, cancellationToken)
+            ?? [];
+    }
+
+    private string BuildCommentsUrl(ApiSiteVariant apiSiteVariant, int postId, int limit)
+    {
+        return BuildUrl(apiSiteVariant, $"/comments.json?group_by=comment&search[post_id]={postId}&limit={limit}");
+    }
+
     private void ConfigureAuthHeader()
     {
         if (HasAuthentication())
