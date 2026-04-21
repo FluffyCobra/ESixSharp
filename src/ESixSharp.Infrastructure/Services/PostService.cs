@@ -15,9 +15,9 @@ public class PostService : IPostSearchService
         _client = client;
     }
 
-    public async Task<IReadOnlyList<Post>> SearchPostsAsync(string tags, int limit = 75, int page = 1, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Post>> SearchPostsAsync(string tags, int limit = 75, int page = 1, ApiSiteVariant apiSiteVariant = ApiSiteVariant.Safe, CancellationToken cancellationToken = default)
     {
-        var response = await _client.GetPostsAsync(tags, limit, page, ApiSiteVariant.Safe, cancellationToken);
+        var response = await _client.GetPostsAsync(tags, limit, page, apiSiteVariant, cancellationToken);
         return response.Posts.Select(PostMapper.ToDomain).ToList().AsReadOnly();
     }
 

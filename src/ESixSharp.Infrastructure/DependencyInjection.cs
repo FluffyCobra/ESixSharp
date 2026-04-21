@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IPostSearchService, PostService>();
         services.AddScoped<IPostDetailsService, PostDetailsService>();
         services.AddScoped<ITagSearchService, TagService>();
+        services.AddScoped<IWikiPageService, WikiPageService>();
         services.AddESixSharpApplication();
 
         return services;

@@ -71,13 +71,27 @@ public class E621HttpClient
     {
         EnsureAuthenticated();
         await _rateLimiter.WaitAsync(cancellationToken);
-        var url = $"/tags.json?search[name_matches]={Uri.EscapeDataString(namePattern)}&search[order]={Uri.EscapeDataString(order)}&limit={limit}&page={page}";
+        var path = $"/tags.json?search[name_matches]={Uri.EscapeDataString(namePattern)}&search[order]={Uri.EscapeDataString(order)}&limit={limit}&page={page}";
         if (category.HasValue)
-            url += $"&search[category]={category.Value}";
+            path += $"&search[category]={category.Value}";
+        var url = BuildUrl(ApiSiteVariant.UnsafeNsfw, path);
         var response = await _httpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<List<TagDto>>(JsonOptions, cancellationToken)
             ?? [];
+    }
+
+    public async Task<WikiPageDto?> GetWikiPageAsync(string title, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        await _rateLimiter.WaitAsync(cancellationToken);
+        var url = BuildUrl(ApiSiteVariant.UnsafeNsfw, $"/wiki_pages/{Uri.EscapeDataString(title)}.json");
+        var response = await _httpClient.GetAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        if (!response.IsSuccessStatusCode)
+            throw await CreateRequestExceptionAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<WikiPageDto>(JsonOptions, cancellationToken);
     }
 
     public async Task<List<CommentDto>> GetCommentsAsync(int postId, int limit, ApiSiteVariant apiSiteVariant, CancellationToken cancellationToken)

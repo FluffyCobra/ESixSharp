@@ -93,3 +93,15 @@ internal static class CommentMapper
         IsHidden = dto.IsHidden
     };
 }
+
+internal static class WikiPageMapper
+{
+    public static WikiPage ToDomain(WikiPageDto dto) => new()
+    {
+        Id = dto.Id,
+        Title = dto.Title,
+        Body = dto.Body,
+        CreatedAt = dto.CreatedAt,
+        UpdatedAt = dto.UpdatedAt
+    };
+}
